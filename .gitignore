@@ -1,0 +1,10 @@
+bin/
+build/
+
+bindings/cimgui/libcimgui.a
+
+imgui.ini
+.DS_Store
+
+image_decode/build/
+image_decode/libimage_decode.a
