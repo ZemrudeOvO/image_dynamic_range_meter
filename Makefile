@@ -4,15 +4,16 @@ AR       ?= ar
 ODIN     ?= odin
 PYTHON   ?= python3
 
-IMGUI_DIR  := cimgui/imgui
-BUILD_DIR  := cimgui/build
+IMGUI_DIR    := cimgui/imgui
+BUILD_DIR    := build/cimgui
+BINDINGS_DIR := bindings/cimgui
 
 IMAGE_DECODE_DIR   := image_decode
 IMAGE_DECODE_BUILD := $(IMAGE_DECODE_DIR)/build
 IMAGE_DECODE_LIB   := $(IMAGE_DECODE_DIR)/libimage_decode.a
 
 CXXFLAGS := -std=c++11 -O2 -fno-exceptions -fno-rtti -fPIC \
-            -I. -Iimgui \
+            -I$(IMGUI_DIR) \
             -DIMGUI_DISABLE_OBSOLETE_FUNCTIONS=1 \
             -DIMGUI_USER_CONFIG='"../cimconfig.h"'
 
@@ -28,10 +29,10 @@ CIMGUI_SRCS := cimgui/cimgui.cpp \
 CIMGUI_OBJS := $(BUILD_DIR)/cimgui.o \
                $(patsubst $(IMGUI_DIR)/%.cpp,$(BUILD_DIR)/%.o,$(filter $(IMGUI_DIR)/%.cpp,$(CIMGUI_SRCS)))
 
-LIB      := cimgui/libcimgui.a
+LIB      := $(BINDINGS_DIR)/libcimgui.a
 DEMO     := bin/imgui_raylib_demo
 
-.PHONY: all demo run clean bindings verify
+.PHONY: all demo run clean bindings verify deps
 
 all: demo
 
@@ -57,7 +58,7 @@ $(IMAGE_DECODE_BUILD)/image_decode.o: $(IMAGE_DECODE_DIR)/image_decode.c $(IMAGE
 	@mkdir -p $(IMAGE_DECODE_BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(DEMO): main.odin cimgui/cimgui.odin cimgui/cimgui_helpers.odin \
+$(DEMO): main.odin $(BINDINGS_DIR)/cimgui.odin $(BINDINGS_DIR)/cimgui_helpers.odin \
          imgui_raylib/imgui_raylib.odin $(LIB) $(IMAGE_DECODE_LIB)
 	@mkdir -p bin
 	$(ODIN) build . -out:$@
@@ -70,9 +71,12 @@ bindings:
 
 verify: $(LIB) $(IMAGE_DECODE_LIB)
 	$(PYTHON) tools/verify_layout.py
-	$(ODIN) check cimgui -no-entry-point
+	$(ODIN) check $(BINDINGS_DIR) -no-entry-point
 	$(ODIN) check imgui_raylib -no-entry-point
 	$(ODIN) check .
+
+deps:
+	git submodule update --init --recursive
 
 clean:
 	rm -rf $(BUILD_DIR) $(LIB) bin imgui.ini $(IMAGE_DECODE_BUILD) $(IMAGE_DECODE_LIB)

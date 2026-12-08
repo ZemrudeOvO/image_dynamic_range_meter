@@ -22,7 +22,7 @@ import "core:os"
 import "core:strings"
 import "vendor:raylib"
 
-import imgui "cimgui"
+import imgui "bindings/cimgui"
 import imgui_raylib "imgui_raylib"
 import image_decode "image_decode"
 

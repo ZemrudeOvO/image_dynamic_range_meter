@@ -16,8 +16,11 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# cimgui sources: git submodule, pinned to tag 1.93dock (see .gitmodules).
 CIMGUI = ROOT / "cimgui"
-BINDINGS = CIMGUI / "cimgui.odin"
+# Project-owned Odin bindings package (generated file + static library).
+BINDINGS = ROOT / "bindings" / "cimgui" / "cimgui.odin"
+LIBRARY = ROOT / "bindings" / "cimgui" / "libcimgui.a"
 
 FIELD_RE = re.compile(r"^\t([A-Za-z_]\w*): (.+),$")
 
@@ -129,7 +132,7 @@ def main() -> int:
         package = tmp_path / "cimgui"
         package.mkdir()
         shutil.copy(BINDINGS, package / "cimgui.odin")
-        shutil.copy(CIMGUI / "libcimgui.a", package / "libcimgui.a")
+        shutil.copy(LIBRARY, package / "libcimgui.a")
 
         structs = parse_odin_structs(BINDINGS)
         c_path, _ = generate_programs(structs, tmp_path)

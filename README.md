@@ -12,13 +12,16 @@
 
 ```
 .
-├── cimgui/                     # 提供的 cimgui 源码（未改动接口文件）
+├── cimgui/                     # git submodule：cimgui @ 1.93dock
 │   ├── cimgui.h / cimgui.cpp   # cimgui 生成的 C API（Dear ImGui 1.93.0）
+│   ├── cimconfig.h             # 上游的 IMGUI_USER_CONFIG
+│   ├── imgui/                  # 嵌套 submodule：Dear ImGui 1.93.0
+│   └── generator/output/       # cimgui 自带的 binding 元数据（JSON）
+├── bindings/cimgui/            # Odin 绑定包（package cimgui）
 │   ├── cimgui.odin             # 生成的 Odin 绑定（680 个函数）
 │   ├── cimgui_helpers.odin     # 手写便利函数：text / textf / vec2 / texture_ref …
-│   ├── imgui/                  # 补齐的 Dear ImGui 1.93.0 上游源码
-│   ├── libcimgui.a            # `make` 编译出的静态库
-│   └── generator/output/       # cimgui 自带的 binding 元数据（JSON）
+│   └── libcimgui.a             # `make` 编译出的静态库（git 忽略）
+├── build/cimgui/               # C++ 目标文件（git 忽略）
 ├── imgui_raylib/               # 纯 Odin 后端（raylib + rlgl）
 ├── image_decode/               # 隔离的 stb_image 解码器（PNG/JPG/…）
 │   ├── image_decode.c          # STB_IMAGE_STATIC 包装，避免和 raylib 符号冲突
@@ -39,17 +42,22 @@
 
 * Odin `dev-2026-10`（或较新的版本），自带 `vendor:raylib`。
 * `clang` / `clang++`、`make`（clang 用于编译 image_decode 的 C 包装）。
+* Git（首次克隆 / 初始化 cimgui 子模块时需要）。
 * Python 3（仅在重新生成绑定 / 做布局校验时需要）。
 
 ## 构建与运行
 
 ```bash
+make deps                         # 初始化 cimgui 子模块（= git submodule update --init --recursive）
 make                              # 编译 cimgui 静态库 + Odin 查看器
 make run                          # 运行；默认加载 docs/sample.png
 make run IMAGE=~/Pictures/a.jpg   # 运行时直接打开一张图片
 make verify                       # 对比 C/Odin 结构体布局，并对绑定、后端和查看器做类型检查
-make bindings                     # 从 cimgui 的 JSON 元数据重新生成 cimgui/cimgui.odin
+make bindings                     # 从 cimgui 的 JSON 元数据重新生成 bindings/cimgui/cimgui.odin
 ```
+
+首次克隆请用 `git clone --recurse-submodules <repo-url>`；已经克隆过的仓库先执行
+`make deps`（或 `git submodule update --init --recursive`）再构建。
 
 也可以绕过 make 直接传路径：
 
@@ -57,13 +65,39 @@ make bindings                     # 从 cimgui 的 JSON 元数据重新生成 ci
 ./bin/imgui_raylib_demo /path/to/photo.png
 ```
 
-`make` 会先编译 `cimgui.cpp` 与 `cimgui/imgui/*.cpp`，产出
-`cimgui/libcimgui.a`；同时编译 `image_decode/image_decode.c`，产出
+`make` 会先编译 `cimgui/cimgui.cpp` 与 `cimgui/imgui/*.cpp`，产出
+`bindings/cimgui/libcimgui.a`；同时编译 `image_decode/image_decode.c`，产出
 `image_decode/libimage_decode.a`。随后执行：
 
 ```bash
 odin build . -out:bin/imgui_raylib_demo
 ```
+
+## 依赖：cimgui 子模块
+
+cimgui 通过 Git submodule 引入，仓库里不再直接拷贝上游源码：
+
+* `cimgui/`：cimgui，固定在上游 tag **`1.93dock`**（commit `2a6a93f`）；
+* `cimgui/imgui/`：嵌套子模块 Dear ImGui，由 cimgui 固定为 commit `6d32174`
+  （`IMGUI_VERSION "1.93.0"`）。
+
+```bash
+git clone --recurse-submodules <repo-url>   # 新克隆
+git submodule update --init --recursive     # 已有仓库（等同 make deps）
+```
+
+升级 cimgui：
+
+```bash
+git -C cimgui fetch --tags
+git -C cimgui checkout --detach <new-tag>
+git -C cimgui submodule update --init       # 跟随新 tag 固定的 imgui
+make bindings && make verify                # 重新生成绑定并校验布局
+git add cimgui bindings/cimgui/cimgui.odin
+git commit -m "deps: bump cimgui to <new-tag>"
+```
+
+不要在 `cimgui/` 里直接改文件：子模块工作区的改动不属于本仓库。
 
 ## 图片查看器
 
@@ -134,7 +168,7 @@ imgui.ImDrawList_AddImage(
 )
 ```
 
-`texture_ref` 是 [`cimgui_helpers.odin`](cimgui/cimgui_helpers.odin) 里新加的
+`texture_ref` 是 [`cimgui_helpers.odin`](bindings/cimgui/cimgui_helpers.odin) 里新加的
 小辅助函数。Dear ImGui 1.93 的 `ImTextureRef` 有两个私有字段
 （`_TexData` / `_TexID`），包外不能直接构造，所以由同包的辅助函数把裸纹理
 ID 填进去。
@@ -302,7 +336,7 @@ for !raylib.WindowShouldClose() {
 * `typedefs_dict.json`：typedef / 回调类型；
 * `cimgui.h`：位域宽度（JSON 中没有记录）。
 
-然后直接生成 `cimgui/cimgui.odin`，文件头标注 `DO NOT EDIT`。
+然后直接生成 `bindings/cimgui/cimgui.odin`，文件头标注 `DO NOT EDIT`。
 
 生成结果：
 
@@ -310,7 +344,7 @@ for !raylib.WindowShouldClose() {
   * `imgui_internal.h` 的内部 API（约 890 个）；
   * C++ 模板函数（`ImVector<T>` / `ImSmallStack<T>` 方法）；
   * C 可变参数函数（`igText(fmt, ...)` 等）——改用
-    [`cimgui_helpers.odin`](cimgui/cimgui_helpers.odin) 里的 `text` / `textf`；
+    [`cimgui_helpers.odin`](bindings/cimgui/cimgui_helpers.odin) 里的 `text` / `textf`；
   * `IMGUI_ENABLE_FREETYPE` 条件编译的函数（静态库未启用 FreeType）。
 * **43 个结构体 + 24 个 `ImVector<T>` 实例**；
 * **42 个公开枚举**，类型生成为 `distinct i32`，常量带类型：
@@ -393,8 +427,8 @@ Odin，不依赖额外 C 后端：
 * 生成的绑定在 macOS 链接 `system:c++`；Linux 分支使用
   `system:stdc++`（Makefile 假设本机可编译 C++）。
 * 静态库是针对当前平台编译的，换机器 / 换架构后请重新 `make`。
-* cimgui 的 `imgui` 子模块原本是空目录，这里补入了上游
-  Dear ImGui **v1.93.0** 源码（与 `cimgui.h` 标注的版本一致）。
+* cimgui 及其 `imgui` 子模块由 `.gitmodules` 固定版本（Dear ImGui **1.93.0**，
+  tag `1.93dock`）；换机器 / 换架构时先 `make deps` 再 `make`。
 
 ## 许可
 

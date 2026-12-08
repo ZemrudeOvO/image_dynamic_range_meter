@@ -25,7 +25,7 @@ import "core:fmt"
 import "vendor:raylib"
 import rl "vendor:raylib/rlgl"
 
-import cimgui "../cimgui"
+import cimgui "../bindings/cimgui"
 
 KEY_STATE_COUNT :: int(cimgui.ImGuiKey_NamedKey_COUNT)
 MOUSE_BUTTON_COUNT :: int(cimgui.ImGuiMouseButton_COUNT)

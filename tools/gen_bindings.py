@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Generate Odin bindings for the vendored cimgui library.
+"""Generate Odin bindings for the cimgui git submodule.
 
 The cimgui repository ships a machine readable description of its C API in
-``cimgui/generator/output``.  This script consumes those JSON files and emits
-``cimgui/cimgui.odin``.
+``cimgui/generator/output`` (a git submodule pinned to tag 1.93dock, see
+``.gitmodules``).  This script consumes those JSON files and emits
+``bindings/cimgui/cimgui.odin``.
 
 Only the *public* Dear ImGui API is bound (the header is generated with
 imgui_internal.h support, but the internal API deliberately stays unbound).
@@ -20,8 +21,10 @@ from collections import OrderedDict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# cimgui sources: git submodule, pinned to tag 1.93dock (see .gitmodules).
 CIMGUI = ROOT / "cimgui"
-OUTPUT = CIMGUI / "cimgui.odin"
+# Generated bindings live in the project-owned Odin package.
+OUTPUT = ROOT / "bindings" / "cimgui" / "cimgui.odin"
 
 # ---------------------------------------------------------------------------
 # Odin helpers
@@ -766,6 +769,7 @@ if mapper.unknown_bases:
         print(f"  {base}: {sorted(where)[:5]}", file=sys.stderr)
     raise SystemExit(1)
 
+OUTPUT.parent.mkdir(parents=True, exist_ok=True)
 OUTPUT.write_text("\n".join(lines) + "\n")
 print(f"wrote {OUTPUT}: {len(lines)} lines, {len(public_functions)} functions, "
       f"{len(structs_to_emit)} structs, {len(vector_types)} vectors, "
